@@ -4,7 +4,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tracking, TrackingStats } from "@/types";
-import { isStatusCancelled, isStatusReturned } from "@/lib/tracker";
+import { classifyParcel } from "@/lib/parcelStatus";
 
 export async function dbCountActive(
   sb: SupabaseClient,
@@ -281,14 +281,9 @@ export async function dbArchiveDelivered(
   if (!data) return 0;
 
   const toArchive = data
-    .filter((t: { id: string; last_status: string | null; is_delivered: boolean }) => {
-      const s = (t.last_status || "").toLowerCase();
-      return (
-        t.is_delivered ||
-        s.includes("giao hàng thành công") ||
-        s.includes("delivered")
-      );
-    })
+    .filter((t: { id: string; last_status: string | null; is_delivered: boolean }) =>
+      classifyParcel(t) === "delivered",
+    )
     .map((t: { id: string }) => t.id);
 
   if (!toArchive.length) return 0;
@@ -315,11 +310,9 @@ async function dbArchiveByStatus(
   if (!data) return 0;
 
   const toArchive = data
-    .filter((t: { id: string; last_status: string | null; is_delivered: boolean }) => {
-      if (t.is_delivered) return false;
-      if (kind === "cancelled") return isStatusCancelled(t.last_status);
-      return !isStatusCancelled(t.last_status) && isStatusReturned(t.last_status);
-    })
+    .filter((t: { id: string; last_status: string | null; is_delivered: boolean }) =>
+      classifyParcel(t) === kind,
+    )
     .map((t: { id: string }) => t.id);
 
   if (!toArchive.length) return 0;
@@ -420,23 +413,11 @@ export function dbGetStats(trackings: Tracking[]): TrackingStats {
   };
 
   for (const t of trackings) {
-    const s = (t.last_status || "").toLowerCase();
-    if (
-      t.is_delivered ||
-      s.includes("giao hàng thành công") ||
-      s.includes("delivered")
-    ) {
-      stats.delivered++;
-    } else if (s.includes("huỷ") || s.includes("hủy") || s.includes("cancel")) {
-      stats.cancelled++;
-    } else if (s.includes("hoàn") || s.includes("trả về") || s.includes("return")) {
-      stats.returned++;
-    } else if (s) {
-      // Chỉ đếm vào in_transit khi có last_status thực sự
-      // Đơn chưa tra cứu (last_status = null/"") không tính vào "Đang VC"
-      stats.in_transit++;
-    }
-    // last_status trống → chỉ tính vào total, không vào in_transit
+    const state = classifyParcel(t);
+    if (state === "delivered") stats.delivered++;
+    else if (state === "cancelled") stats.cancelled++;
+    else if (state === "returned") stats.returned++;
+    else if (state === "in_transit") stats.in_transit++;
   }
 
   return stats;

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useRef, useCallback } from "react";
 import type { Tracking } from "@/types";
+import { classifyParcel } from "@/lib/parcelStatus";
 import { carrierDisplay } from "@/lib/tracker";
 import AppIcon from "./AppIcon";
 import StatusBadge from "./StatusBadge";
@@ -53,13 +54,8 @@ function daysSince(isoStr: string): number {
 }
 
 function isDone(t: Tracking): boolean {
-  const s = (t.last_status || "").toLowerCase();
-  return (
-    t.is_delivered ||
-    s.includes("giao hàng thành công") || s.includes("delivered") ||
-    s.includes("huỷ") || s.includes("hủy") || s.includes("cancel") ||
-    s.includes("hoàn") || s.includes("trả về") || s.includes("return")
-  );
+  const state = classifyParcel(t);
+  return state === "delivered" || state === "cancelled" || state === "returned";
 }
 
 function isLateParcel(t: Tracking): boolean {

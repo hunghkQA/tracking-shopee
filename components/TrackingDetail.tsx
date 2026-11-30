@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { Tracking, TrackResult } from "@/types";
+import { classifyParcel } from "@/lib/parcelStatus";
 import { carrierDisplay } from "@/lib/tracker";
 import { buildRouteSummary } from "@/lib/routeSummary";
 import AppIcon from "./AppIcon";
@@ -28,18 +29,13 @@ function daysSince(isoStr: string): number {
 }
 
 function isLateParcelf(t: Tracking): boolean {
-  const s = (t.last_status || "").toLowerCase();
-  const done =
-    t.is_delivered ||
-    s.includes("giao hàng thành công") || s.includes("delivered") ||
-    s.includes("huỷ") || s.includes("hủy") || s.includes("cancel") ||
-    s.includes("hoàn") || s.includes("trả về") || s.includes("return");
-  return !done && daysSince(t.created_at) > 5;
+  const state = classifyParcel(t);
+  const open = state === "in_transit" || state === "unchecked";
+  return open && daysSince(t.created_at) > 5;
 }
 
-function isStatusCancelledOrReturnedLocal(status?: string): boolean {
-  const s = (status || "").toLowerCase();
-  return s.includes("huỷ") || s.includes("hủy") || s.includes("cancel") || s.includes("hoàn");
+function isCancelledStatus(status?: string): boolean {
+  return classifyParcel({ last_status: status, is_delivered: false }) === "cancelled";
 }
 
 /* ── Skeleton ──────────────────────────────────────────────── */
@@ -520,7 +516,7 @@ export default function TrackingDetail({
                 {t.carrier === "spx" && result.milestone_code !== undefined && (
                   <SpxProgressBar
                     milestoneCode={result.milestone_code}
-                    isCancelled={isStatusCancelledOrReturnedLocal(result.status)}
+                    isCancelled={isCancelledStatus(result.status)}
                   />
                 )}
 
