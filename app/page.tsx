@@ -6,7 +6,7 @@ import type { Tracking, TrackingStats, TrackResult, FilterMode, Carrier } from "
 import { openGhnTracking } from "@/components/GhnVerifyFields";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
-import { isStatusCancelled, isStatusReturned } from "@/lib/tracker";
+import { classifyParcel } from "@/lib/parcelStatus";
 
 import AppIcon from "@/components/AppIcon";
 import StatsBar from "@/components/StatsBar";
@@ -290,16 +290,11 @@ export default function HomePage() {
         !(t.last_status || "").toLowerCase().includes(q)
       ) return false;
     }
-    const s = (t.last_status || "").toLowerCase();
-    const delivered = t.is_delivered || s.includes("giao hàng thành công") || s.includes("delivered");
-    if (filter === "intransit") {
-      return !!s && !delivered && !isStatusCancelled(t.last_status) && !isStatusReturned(t.last_status);
-    }
-    if (filter === "delivered") return delivered;
-    if (filter === "cancelled") return !delivered && isStatusCancelled(t.last_status);
-    if (filter === "returned") {
-      return !delivered && !isStatusCancelled(t.last_status) && isStatusReturned(t.last_status);
-    }
+    const state = classifyParcel(t);
+    if (filter === "intransit") return state === "in_transit";
+    if (filter === "delivered") return state === "delivered";
+    if (filter === "cancelled") return state === "cancelled";
+    if (filter === "returned") return state === "returned";
     return true;
   });
 

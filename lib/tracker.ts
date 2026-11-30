@@ -1,4 +1,5 @@
 import type { TrackResult, TrackHistory, CallLog, SmsLog } from "@/types";
+import { classifyParcel, isClosedParcel } from "@/lib/parcelStatus";
 
 const HTTP_TIMEOUT = 15000;
 const USER_AGENT =
@@ -482,30 +483,20 @@ export function carrierDisplay(carrier: string): string {
 
 export function isStatusDone(
   status: string | null,
-  isDeliveredFlag: boolean
+  isDeliveredFlag: boolean,
 ): boolean {
-  if (isDeliveredFlag) return true;
-  const s = (status || "").toLowerCase();
-  return (
-    s.includes("giao hàng thành công") ||
-    s.includes("delivered") ||
-    s.includes("huỷ") ||
-    s.includes("hủy") ||
-    s.includes("cancel") ||
-    s.includes("hoàn") ||
-    s.includes("trả về") ||
-    s.includes("return")
-  );
+  return isClosedParcel({
+    last_status: status,
+    is_delivered: isDeliveredFlag,
+  });
 }
 
 export function isStatusCancelled(status: string | null): boolean {
-  const s = (status || "").toLowerCase();
-  return s.includes("huỷ") || s.includes("hủy") || s.includes("cancel");
+  return classifyParcel({ last_status: status, is_delivered: false }) === "cancelled";
 }
 
 export function isStatusReturned(status: string | null): boolean {
-  const s = (status || "").toLowerCase();
-  return s.includes("hoàn") || s.includes("trả về") || s.includes("return");
+  return classifyParcel({ last_status: status, is_delivered: false }) === "returned";
 }
 
 export function isStatusCancelledOrReturned(status: string | null): boolean {
